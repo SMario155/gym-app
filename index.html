@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <title>GymTracker Alpha</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>GymTracker <span class="badge">ALPHA</span></h1>
+    <!-- PLACEHOLDER ICONA: sostituisci ⚙️ con <svg>...</svg> o <img> quando vuoi -->
+    <button id="btn-open-settings" class="icon-btn" aria-label="Impostazioni">
+      <span id="settings-icon">⚙️</span>
+    </button>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-view="workout">Allenamento</button>
+    <button class="tab" data-view="builder">Schede</button>
+    <button class="tab" data-view="library">Esercizi</button>
+  </nav>
+
+  <main id="app-content">
+    <!-- VISTA 1: ALLENAMENTO LIVE -->
+    <section id="view-workout" class="view active">
+      <div class="session-selector">
+        <select id="active-session-select"></select>
+      </div>
+      <div id="workout-exercises-container"></div>
+    </section>
+
+    <!-- VISTA 2: COSTRUTTORE SCHEDE -->
+    <section id="view-builder" class="view">
+      <div class="card">
+        <h2>Nuova Seduta</h2>
+        <div class="row">
+          <input type="text" id="new-session-name" placeholder="Es. Push, Pull, Gambe...">
+          <button id="btn-create-session" class="btn-primary">Crea</button>
+        </div>
+      </div>
+      <div id="builder-sessions-list"></div>
+    </section>
+
+    <!-- VISTA 3: LIBRERIA ESERCIZI -->
+    <section id="view-library" class="view">
+      <div class="card">
+        <h2>Aggiungi Esercizio</h2>
+        <input type="text" id="new-ex-name" placeholder="Nome esercizio (es. French Press)">
+        <div class="row" style="margin-top:8px;">
+          <select id="new-ex-muscle">
+            <option value="" selected>Categoria / Muscolo...</option>
+            <option value="Generale">Generale / Altro</option>
+            <option value="Petto">Petto</option>
+            <option value="Dorso">Dorso</option>
+            <option value="Spalle">Spalle</option>
+            <option value="Braccia">Braccia</option>
+            <option value="Gambe">Gambe</option>
+            <option value="Pliometria">Pliometria</option>
+          </select>
+          <input type="number" id="new-ex-rest" min="0" step="15" placeholder="Recupero (sec)">
+        </div>
+        <button id="btn-add-exercise" class="btn-primary full-width" style="margin-top:8px;">Salva in Libreria</button>
+      </div>
+      <div class="filter-bar">
+        <input type="text" id="search-ex" placeholder="Cerca esercizio o categoria...">
+      </div>
+      <div id="library-list"></div>
+    </section>
+  </main>
+
+  <!-- MENU IMPOSTAZIONI A SCOMPARSA (DRAWER) -->
+  <div id="settings-backdrop" class="drawer-backdrop hidden">
+    <aside class="settings-drawer" role="dialog" aria-label="Menu Impostazioni">
+      <div class="drawer-header">
+        <h2>Impostazioni</h2>
+        <button id="btn-close-settings" class="icon-btn" aria-label="Chiudi">✕</button>
+      </div>
+
+      <div class="drawer-section">
+        <span class="drawer-label">SCHEDE PREDEFINITE</span>
+        <button id="btn-load-sample" class="menu-item-btn">
+          <span>Carica Scheda Off-Season</span>
+          <small>Popola Upper, Gambe e Pliometria</small>
+        </button>
+      </div>
+
+      <div class="drawer-section">
+        <span class="drawer-label">DATI E BACKUP</span>
+        <button id="btn-export-data" class="menu-item-btn">
+          <span>Esporta Backup (JSON)</span>
+          <small>Scarica una copia locale dei dati</small>
+        </button>
+        <button id="btn-import-data" class="menu-item-btn">
+          <span>Importa Backup (JSON)</span>
+          <small>Ripristina da un file salvato</small>
+        </button>
+        <input type="file" id="import-file-input" accept=".json" style="display:none;">
+      </div>
+
+      <div class="drawer-section">
+        <span class="drawer-label" style="color:var(--danger);">ZONA RESET</span>
+        <button id="btn-factory-reset" class="menu-item-btn danger">
+          <span>Ripristina Stato Iniziale</span>
+          <small>Cancella schede, pesi ed esercizi creati</small>
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- TIMER FISSO IN BASSO -->
+  <div id="rest-timer-bar" class="timer-bar hidden">
+    <div class="timer-info">
+      <span class="timer-label">RECUPERO</span>
+      <span id="timer-display">03:00</span>
+    </div>
+    <div class="timer-controls">
+      <button id="btn-timer-minus">-15s</button>
+      <button id="btn-timer-plus">+15s</button>
+      <button id="btn-timer-stop" class="btn-danger">Stop</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
