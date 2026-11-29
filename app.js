@@ -396,3 +396,9 @@ function renderAll() {
 }
 
 renderAll();
+// --- REGISTRAZIONE SERVICE WORKER (OFFLINE / WEBAPK) ---
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
