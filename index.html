@@ -17,19 +17,29 @@
     </button>
   </header>
 
-  <nav class="tabs">
+<nav id="main-tabs" class="tabs">
     <button class="tab active" data-view="workout">Allenamento</button>
     <button class="tab" data-view="builder">Schede</button>
     <button class="tab" data-view="library">Esercizi</button>
   </nav>
 
   <main id="app-content">
-    <!-- VISTA 1: ALLENAMENTO LIVE -->
+    <!-- VISTA 1: ALLENAMENTO (LOBBY + SCHERMATA ATTIVA) -->
     <section id="view-workout" class="view active">
-      <div class="session-selector">
-        <select id="active-session-select"></select>
+      <!-- Sotto-vista A: Scelta scheda da avviare -->
+      <div id="workout-lobby"></div>
+
+      <!-- Sotto-vista B: Allenamento in corso -->
+      <div id="workout-active" class="hidden">
+        <div class="active-workout-header">
+          <div>
+            <span class="active-status-pill">IN CORSO</span>
+            <h2 id="active-workout-title">Nome Seduta</h2>
+          </div>
+          <button id="btn-finish-workout" class="btn-danger">Termina</button>
+        </div>
+        <div id="workout-exercises-container"></div>
       </div>
-      <div id="workout-exercises-container"></div>
     </section>
 
     <!-- VISTA 2: COSTRUTTORE SCHEDE -->

@@ -27,7 +27,8 @@ function getInitialState() {
     schemaVersion: 1,
     exercises: JSON.parse(JSON.stringify(DEFAULT_EXERCISES)),
     sessions: [],
-    activeSessionId: null
+    activeSessionId: null,
+    isWorkoutActive: false
   };
 }
 
@@ -70,41 +71,42 @@ document.getElementById('btn-load-sample').addEventListener('click', () => {
       id: 'sess_upper',
       name: 'Seduta Upper (Off-Season)',
       items: [
-        { exerciseId: 'ex_1', note: '', sets: makeSets(3, '20', '8') },
-        { exerciseId: 'ex_2', note: '', sets: makeSets(2, '54', '8') },
-        { exerciseId: 'ex_3', note: 'Corpo libero', sets: makeSets(3, '', '6') },
-        { exerciseId: 'ex_4', note: '', sets: makeSets(2, '45', '8') },
-        { exerciseId: 'ex_5', note: '', sets: makeSets(2, '10', '8') },
-        { exerciseId: 'ex_6', note: '', sets: makeSets(2, '14', '8') },
-        { exerciseId: 'ex_7', note: '', sets: makeSets(2, '41', '8') },
-        { exerciseId: 'ex_8', note: '', sets: makeSets(2, '32', '8') },
-        { exerciseId: 'ex_9', note: '', sets: makeSets(2, '7.5', '8') },
-        { exerciseId: 'ex_10', note: '', sets: makeSets(2, '', '') },
-        { exerciseId: 'ex_11', note: '', sets: makeSets(2, '8', '8') }
+        { exerciseId: 'ex_1', lastNote: '', note: '', sets: makeSets(3, '20', '8') },
+        { exerciseId: 'ex_2', lastNote: '', note: '', sets: makeSets(2, '54', '8') },
+        { exerciseId: 'ex_3', lastNote: 'Corpo libero', note: '', sets: makeSets(3, '', '6') },
+        { exerciseId: 'ex_4', lastNote: '', note: '', sets: makeSets(2, '45', '8') },
+        { exerciseId: 'ex_5', lastNote: '', note: '', sets: makeSets(2, '10', '8') },
+        { exerciseId: 'ex_6', lastNote: '', note: '', sets: makeSets(2, '14', '8') },
+        { exerciseId: 'ex_7', lastNote: '', note: '', sets: makeSets(2, '41', '8') },
+        { exerciseId: 'ex_8', lastNote: '', note: '', sets: makeSets(2, '32', '8') },
+        { exerciseId: 'ex_9', lastNote: '', note: '', sets: makeSets(2, '7.5', '8') },
+        { exerciseId: 'ex_10', lastNote: '', note: '', sets: makeSets(2, '', '') },
+        { exerciseId: 'ex_11', lastNote: '', note: '', sets: makeSets(2, '8', '8') }
       ]
     },
     {
       id: 'sess_lower',
       name: 'Seduta Forza Arti Inferiori',
       items: [
-        { exerciseId: 'ex_12', note: '', sets: makeSets(3) },
-        { exerciseId: 'ex_13', note: '', sets: makeSets(3) },
-        { exerciseId: 'ex_14', note: '', sets: makeSets(3) }
+        { exerciseId: 'ex_12', lastNote: '', note: '', sets: makeSets(3) },
+        { exerciseId: 'ex_13', lastNote: '', note: '', sets: makeSets(3) },
+        { exerciseId: 'ex_14', lastNote: '', note: '', sets: makeSets(3) }
       ]
     },
     {
       id: 'sess_plyo',
       name: 'Pliometria (60-120s)',
       items: [
-        { exerciseId: 'ex_15', note: 'Discesa dal cubo e salto in alto', sets: makeSets(3, 'BW', '6') },
-        { exerciseId: 'ex_16', note: 'Partenza da seduto, 2 salti consecutivi', sets: makeSets(3, 'BW', '6') },
-        { exerciseId: 'ex_17', note: 'Salto monopodalico sul box', sets: makeSets(3, 'BW', '6') },
-        { exerciseId: 'ex_18', note: 'Salto in avanti da seduto', sets: makeSets(3, 'BW', '6') },
-        { exerciseId: 'ex_19', note: '10s dx/sx ostacolo', sets: makeSets(3, 'BW', '10s') }
+        { exerciseId: 'ex_15', lastNote: 'Discesa dal cubo e salto in alto', note: '', sets: makeSets(3, 'BW', '6') },
+        { exerciseId: 'ex_16', lastNote: 'Partenza da seduto, 2 salti consecutivi', note: '', sets: makeSets(3, 'BW', '6') },
+        { exerciseId: 'ex_17', lastNote: 'Salto monopodalico sul box', note: '', sets: makeSets(3, 'BW', '6') },
+        { exerciseId: 'ex_18', lastNote: 'Salto in avanti da seduto', note: '', sets: makeSets(3, 'BW', '6') },
+        { exerciseId: 'ex_19', lastNote: '10s dx/sx ostacolo', note: '', sets: makeSets(3, 'BW', '10s') }
       ]
     }
   ];
   state.activeSessionId = 'sess_upper';
+  state.isWorkoutActive = false;
   saveState();
   closeSettings();
   switchTab('workout');
@@ -158,67 +160,185 @@ document.getElementById('btn-factory-reset').addEventListener('click', () => {
   switchTab('workout');
 });
 
-// --- RENDER ALLENAMENTO ---
+// --- RENDER ALLENAMENTO (LOBBY + ALLENAMENTO ATTIVO) ---
 function renderWorkout() {
-  const select = document.getElementById('active-session-select');
+  const tabsNav = document.getElementById('main-tabs');
+  const lobbyEl = document.getElementById('workout-lobby');
+  const activeEl = document.getElementById('workout-active');
   const container = document.getElementById('workout-exercises-container');
 
-  if (state.sessions.length === 0) {
-    select.innerHTML = '<option>Nessuna scheda presente</option>';
-    container.innerHTML = '<div class="card"><p style="color:var(--text-muted);font-size:0.9rem;">Vai su <b>Schede</b> per crearne una oppure apri il menu <b>⚙️</b> in alto a destra per caricare la scheda Off-Season.</p></div>';
-    return;
-  }
-
-  if (!state.activeSessionId || !state.sessions.find(s => s.id === state.activeSessionId)) {
-    state.activeSessionId = state.sessions[0].id;
-  }
-
-  select.innerHTML = state.sessions.map(s =>
-    `<option value="${s.id}" ${s.id === state.activeSessionId ? 'selected' : ''}>${s.name}</option>`
-  ).join('');
-
-  select.onchange = (e) => {
-    state.activeSessionId = e.target.value;
+  // Se l'allenamento è attivo ma la seduta non esiste più, torniamo alla lobby
+  const activeSession = state.sessions.find(s => s.id === state.activeSessionId);
+  if (state.isWorkoutActive && !activeSession) {
+    state.isWorkoutActive = false;
     saveState();
-    renderWorkout();
-  };
+  }
 
-  const session = state.sessions.find(s => s.id === state.activeSessionId);
-  if (session.items.length === 0) {
-    container.innerHTML = '<div class="card"><p style="color:var(--text-muted);font-size:0.9rem;">Seduta vuota. Aggiungi esercizi dalla tab <b>Schede</b>.</p></div>';
+  // --- STATO 1: LOBBY (SCELTA DELLA SCHEDA) ---
+  if (!state.isWorkoutActive) {
+    tabsNav.classList.remove('hidden');
+    lobbyEl.classList.remove('hidden');
+    activeEl.classList.add('hidden');
+
+    if (state.sessions.length === 0) {
+      lobbyEl.innerHTML = `
+        <div class="card" style="text-align:center; padding: 26px 18px;">
+          <h2 style="font-size:1.15rem; margin-bottom:8px;">Nessuna scheda disponibile</h2>
+          <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:18px;">
+            Per cominciare l'allenamento devi prima <b>creare una scheda</b> nella sezione Schede oppure <b>caricare la scheda Off-Season</b> dalle impostazioni.
+          </p>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button class="btn-primary full-width" onclick="switchTab('builder')">Vai a Crea Schede</button>
+            <button class="btn-ghost full-width" style="padding:11px;" onclick="document.getElementById('btn-open-settings').click()">Apri Impostazioni (Carica Off-Season)</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    lobbyEl.innerHTML = `
+      <div class="lobby-intro">SELEZIONA UNA SCHEDA PER INIZIARE</div>
+      ${state.sessions.map(sess => {
+        const totalEx = sess.items.length;
+        const totalWorkingSets = sess.items.reduce(
+          (acc, it) => acc + it.sets.filter(s => !s.isWarmup).length, 0
+        );
+        return `
+          <div class="session-launch-card">
+            <div>
+              <h2>${sess.name}</h2>
+              <div class="session-meta">${totalEx} esercizi · ${totalWorkingSets} serie allenanti</div>
+            </div>
+            <button class="btn-start-workout" onclick="startWorkoutSession('${sess.id}')">
+              ▶ Avvia Scheda
+            </button>
+          </div>
+        `;
+      }).join('')}
+    `;
     return;
   }
 
-  container.innerHTML = session.items.map((item, itemIdx) => {
+  // --- STATO 2: MODALITÀ ALLENAMENTO ATTIVO ---
+  tabsNav.classList.add('hidden');
+  lobbyEl.classList.add('hidden');
+  activeEl.classList.remove('hidden');
+  document.getElementById('active-workout-title').textContent = activeSession.name;
+
+  if (activeSession.items.length === 0) {
+    container.innerHTML = '<div class="card"><p style="color:var(--text-muted);font-size:0.9rem;">Questa seduta è vuota. Premi <b>Termina</b> e aggiungi esercizi dalla sezione <b>Schede</b>.</p></div>';
+    return;
+  }
+
+  container.innerHTML = activeSession.items.map((item, itemIdx) => {
     const ex = state.exercises.find(e => e.id === item.exerciseId) || { name: 'Esercizio rimosso', primaryMuscle: '-', defaultRest: 0 };
-    const setsHtml = item.sets.map((set, setIdx) => `
-      <div class="set-row ${set.done ? 'done' : ''}">
-        <span class="set-num">${setIdx + 1}</span>
-        <input type="text" placeholder="Kg" value="${set.weight}" onchange="updateSet(${itemIdx}, ${setIdx}, 'weight', this.value)">
-        <input type="text" placeholder="Reps" value="${set.reps}" onchange="updateSet(${itemIdx}, ${setIdx}, 'reps', this.value)">
-        <input type="text" placeholder="RPE" value="${set.rpe}" onchange="updateSet(${itemIdx}, ${setIdx}, 'rpe', this.value)">
-        <button class="set-check" onclick="toggleSet(${itemIdx}, ${setIdx}, ${ex.defaultRest})">✓</button>
-      </div>
-    `).join('');
+
+    // Calcolo serie allenanti rimanenti (escludendo il riscaldamento)
+    const remainingWorkingSets = item.sets.filter(s => !s.isWarmup && !s.done).length;
+    const isExerciseDone = remainingWorkingSets === 0;
+
+    // Indice della prima serie non ancora completata (per rivelazione progressiva)
+    const firstUndoneIdx = item.sets.findIndex(s => !s.done);
+
+    // Numerazione progressiva solo per le serie allenanti (1, 2, 3...)
+    let workingCounter = 0;
+
+    const setsHtml = item.sets.map((set, setIdx) => {
+      if (!set.isWarmup) workingCounter++;
+
+      // Mostriamo le serie già fatte, la prossima serie attiva, oppure una serie appena aggiunta con "+ Serie"
+      const isVisible = set.done || setIdx === firstUndoneIdx || set.justAdded;
+      if (!isVisible) return '';
+
+      const rowLabel = set.isWarmup ? 'W' : workingCounter;
+      const restTime = set.isWarmup ? 60 : ex.defaultRest;
+
+      return `
+        <div class="set-row ${set.done ? 'done' : ''} ${set.isWarmup ? 'warmup' : ''}">
+          <span class="set-num" title="${set.isWarmup ? 'Riscaldamento / Avvicinamento' : 'Serie allenante'}">
+            ${rowLabel}${set.isWarmup && !set.done ? `<button class="btn-remove-warmup" onclick="removeSet(${itemIdx}, ${setIdx})" title="Rimuovi">✕</button>` : ''}
+          </span>
+          <input type="text" placeholder="Kg" value="${set.weight}" onchange="updateSet(${itemIdx}, ${setIdx}, 'weight', this.value)">
+          <input type="text" placeholder="Reps" value="${set.reps}" onchange="updateSet(${itemIdx}, ${setIdx}, 'reps', this.value)">
+          <button class="set-check" onclick="toggleSet(${itemIdx}, ${setIdx}, ${restTime})">✓</button>
+        </div>
+      `;
+    }).join('');
+
+    const badgeText = isExerciseDone
+      ? 'Completato ✓'
+      : `${remainingWorkingSets} ${remainingWorkingSets === 1 ? 'serie rimasta' : 'serie rimaste'}`;
 
     return `
       <div class="card">
         <div class="card-header">
-          <h2>${ex.name}</h2>
-          <span class="muscle-tag">${ex.primaryMuscle}${ex.defaultRest > 0 ? ` · ${ex.defaultRest}s` : ''}</span>
+          <div>
+            <h2>${ex.name}</h2>
+            <span class="muscle-tag" style="display:inline-block; margin-top:6px;">${ex.primaryMuscle}${ex.defaultRest > 0 ? ` · ${ex.defaultRest}s` : ''}</span>
+          </div>
+          <div class="ex-badges">
+            <span class="sets-remaining-badge ${isExerciseDone ? 'completed' : ''}">${badgeText}</span>
+          </div>
         </div>
+
+        ${item.lastNote ? `
+          <div class="last-note-box">
+            <strong>Nota precedente:</strong> ${item.lastNote}
+          </div>
+        ` : ''}
+
         <div class="set-row" style="margin-bottom:4px;font-size:0.7rem;color:var(--text-muted);text-align:center;">
-          <span>#</span><span>KG</span><span>REPS</span><span>RPE</span><span>OK</span>
+          <span>#</span><span>KG</span><span>REPS</span><span>OK</span>
         </div>
+
         ${setsHtml}
-        <div class="row" style="margin-top:8px;">
+
+        <div class="row" style="margin-top:10px;">
+          <button class="btn-warmup" onclick="addWarmupSet(${itemIdx})">+ Riscaldamento</button>
           <button class="btn-ghost" onclick="addSet(${itemIdx})">+ Serie</button>
-          <input type="text" class="note-input" style="margin-top:0;" placeholder="Note (es. 10 lato, 6sx/4dx)..." value="${item.note || ''}" onchange="updateNote(${itemIdx}, this.value)">
         </div>
+
+        ${isExerciseDone ? `
+          <input type="text" class="note-input" style="margin-top:10px;" placeholder="Note di oggi (saranno mostrate la prossima volta)..." value="${item.note || ''}" onchange="updateNote(${itemIdx}, this.value)">
+        ` : ''}
       </div>
     `;
   }).join('');
 }
+
+window.startWorkoutSession = (sessionId) => {
+  state.activeSessionId = sessionId;
+  state.isWorkoutActive = true;
+  saveState();
+  renderWorkout();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+document.getElementById('btn-finish-workout').addEventListener('click', () => {
+  if (!confirm('Vuoi terminare l\'allenamento? I pesi e le ripetizioni resteranno salvati per la prossima volta.')) return;
+
+  const session = state.sessions.find(s => s.id === state.activeSessionId);
+  if (session) {
+    session.items.forEach(item => {
+      // Se hai scritto una nota nuova oggi, diventa la "Nota precedente" per la prossima seduta
+      if (item.note && item.note.trim() !== '') {
+        item.lastNote = item.note.trim();
+        item.note = '';
+      }
+
+      // Rimuove le serie di riscaldamento temporanee e azzera le spunte mantendo carichi e reps
+      item.sets = item.sets
+        .filter(s => !s.isWarmup)
+        .map(s => ({ ...s, done: false, justAdded: false }));
+    });
+  }
+
+  state.isWorkoutActive = false;
+  clearInterval(timerInterval);
+  document.getElementById('rest-timer-bar').classList.add('hidden');
+  saveState();
+  renderWorkout();
+});
 
 window.updateSet = (itemIdx, setIdx, field, val) => {
   const session = state.sessions.find(s => s.id === state.activeSessionId);
@@ -232,10 +352,40 @@ window.updateNote = (itemIdx, val) => {
   saveState();
 };
 
+window.addWarmupSet = (itemIdx) => {
+  const session = state.sessions.find(s => s.id === state.activeSessionId);
+  const itemsSets = session.items[itemIdx].sets;
+  // Inserisce la serie di avvicinamento subito prima della prima serie non ancora spuntata
+  const insertIdx = itemsSets.findIndex(s => !s.done);
+  const warmupObj = { weight: '', reps: '', rpe: '', done: false, isWarmup: true };
+
+  if (insertIdx === -1) {
+    itemsSets.push(warmupObj);
+  } else {
+    itemsSets.splice(insertIdx, 0, warmupObj);
+  }
+  saveState();
+  renderWorkout();
+};
+
+window.removeSet = (itemIdx, setIdx) => {
+  const session = state.sessions.find(s => s.id === state.activeSessionId);
+  session.items[itemIdx].sets.splice(setIdx, 1);
+  saveState();
+  renderWorkout();
+};
+
 window.addSet = (itemIdx) => {
   const session = state.sessions.find(s => s.id === state.activeSessionId);
-  const lastSet = session.items[itemIdx].sets.slice(-1)[0] || { weight: '', reps: '', rpe: '' };
-  session.items[itemIdx].sets.push({ weight: lastSet.weight, reps: lastSet.reps, rpe: '', done: false });
+  const lastWorkingSet = [...session.items[itemIdx].sets].reverse().find(s => !s.isWarmup) || { weight: '', reps: '', rpe: '' };
+  session.items[itemIdx].sets.push({
+    weight: lastWorkingSet.weight,
+    reps: lastWorkingSet.reps,
+    rpe: '',
+    done: false,
+    isWarmup: false,
+    justAdded: true
+  });
   saveState();
   renderWorkout();
 };
@@ -254,6 +404,15 @@ document.getElementById('btn-create-session').addEventListener('click', () => {
   const input = document.getElementById('new-session-name');
   const name = input.value.trim();
   if (!name) return;
+
+  const isDuplicateSession = state.sessions.some(
+    s => s.name.trim().toLowerCase() === name.toLowerCase()
+  );
+  if (isDuplicateSession) {
+    alert(`Esiste già una seduta chiamata "${name}"!`);
+    return;
+  }
+
   const newSess = { id: 'sess_' + Date.now(), name, items: [] };
   state.sessions.push(newSess);
   state.activeSessionId = newSess.id;
@@ -264,37 +423,52 @@ document.getElementById('btn-create-session').addEventListener('click', () => {
 
 function renderBuilder() {
   const list = document.getElementById('builder-sessions-list');
-  const exOptions = state.exercises.map(e => `<option value="${e.id}">[${e.primaryMuscle}] ${e.name}</option>`).join('');
 
-  list.innerHTML = state.sessions.map((sess, sIdx) => `
-    <div class="card">
-      <div class="card-header">
-        <h2>${sess.name}</h2>
-        <button class="btn-ghost" style="color:var(--danger);" onclick="deleteSession(${sIdx})">Elimina</button>
+  list.innerHTML = state.sessions.map((sess, sIdx) => {
+    const usedIds = new Set(sess.items.map(it => it.exerciseId));
+    const availableExercises = state.exercises.filter(e => !usedIds.has(e.id));
+
+    const exOptions = availableExercises.length > 0
+      ? availableExercises.map(e => `<option value="${e.id}">[${e.primaryMuscle}] ${e.name}</option>`).join('')
+      : '<option value="">Tutti gli esercizi già inseriti</option>';
+
+    return `
+      <div class="card">
+        <div class="card-header">
+          <h2>${sess.name}</h2>
+          <button class="btn-ghost" style="color:var(--danger);" onclick="deleteSession(${sIdx})">Elimina</button>
+        </div>
+        <div class="row" style="margin-bottom:10px;">
+          <select id="sel-ex-${sIdx}" ${availableExercises.length === 0 ? 'disabled' : ''}>${exOptions}</select>
+          <input type="number" id="sel-sets-${sIdx}" value="3" min="1" max="10" style="width:70px;" title="Serie" ${availableExercises.length === 0 ? 'disabled' : ''}>
+          <button class="btn-primary" onclick="addExToSession(${sIdx})" ${availableExercises.length === 0 ? 'disabled' : ''}>+</button>
+        </div>
+        ${sess.items.map((it, iIdx) => {
+          const ex = state.exercises.find(e => e.id === it.exerciseId);
+          return `
+            <div class="ex-item">
+              <span>${ex ? ex.name : 'Esercizio'} <b>(${it.sets.length} serie)</b></span>
+              <button class="btn-ghost" onclick="removeExFromSession(${sIdx}, ${iIdx})">✕</button>
+            </div>
+          `;
+        }).join('')}
       </div>
-      <div class="row" style="margin-bottom:10px;">
-        <select id="sel-ex-${sIdx}">${exOptions}</select>
-        <input type="number" id="sel-sets-${sIdx}" value="3" min="1" max="10" style="width:70px;" title="Serie">
-        <button class="btn-primary" onclick="addExToSession(${sIdx})">+</button>
-      </div>
-      ${sess.items.map((it, iIdx) => {
-        const ex = state.exercises.find(e => e.id === it.exerciseId);
-        return `
-          <div class="ex-item">
-            <span>${ex ? ex.name : 'Esercizio'} <b>(${it.sets.length} serie)</b></span>
-            <button class="btn-ghost" onclick="removeExFromSession(${sIdx}, ${iIdx})">✕</button>
-          </div>
-        `;
-      }).join('')}
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
 
 window.addExToSession = (sIdx) => {
-  const exId = document.getElementById(`sel-ex-${sIdx}`).value;
+  const selectEl = document.getElementById(`sel-ex-${sIdx}`);
+  const exId = selectEl.value;
+  if (!exId) return;
+
+  const alreadyExists = state.sessions[sIdx].items.some(it => it.exerciseId === exId);
+  if (alreadyExists) return;
+
   const numSets = parseInt(document.getElementById(`sel-sets-${sIdx}`).value) || 3;
   state.sessions[sIdx].items.push({
     exerciseId: exId,
+    lastNote: '',
     note: '',
     sets: Array.from({ length: numSets }, () => ({ weight: '', reps: '', rpe: '', done: false }))
   });
@@ -322,6 +496,14 @@ document.getElementById('btn-add-exercise').addEventListener('click', () => {
   const restRaw = document.getElementById('new-ex-rest').value;
   const rest = restRaw !== '' ? parseInt(restRaw) : 0;
   if (!name) return;
+
+  const isDuplicate = state.exercises.some(
+    ex => ex.name.trim().toLowerCase() === name.toLowerCase()
+  );
+  if (isDuplicate) {
+    alert(`L'esercizio "${name}" è già presente nella libreria!`);
+    return;
+  }
 
   state.exercises.unshift({
     id: 'ex_' + Date.now(),
