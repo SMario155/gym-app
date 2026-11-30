@@ -1,11 +1,13 @@
 ﻿# GymTracker — Architettura e Stato Attuale
 
+Progressive Web App (PWA) mobile-first per il tracciamento degli allenamenti in palestra, gestione delle schede e timer di recupero offline.
+
 ## Struttura Directory
-- `index.html` — Struttura UI (3 tab + drawer impostazioni + barra timer fissa)
-- `style.css` — Variabili tema scuro (`:root`) e layout mobile-first
-- `app.js` — Logica di stato, rendering DOM, timer e gestione `localStorage`
-- `manifest.json` — Configurazione PWA/WebAPK
-- `sw.js` — Service Worker (`CACHE_NAME = 'gymtracker-alpha-v1'`)
+- `index.html` — Struttura UI (3 viste principali + drawer impostazioni + barra timer fissa)
+- `style.css` — Variabili tema scuro (`:root`) e layout responsive
+- `app.js` — Logica di stato, rendering DOM, timer di recupero e persistenza `localStorage`
+- `manifest.json` — Configurazione PWA/WebAPK standalone
+- `sw.js` — Service Worker per cache offline (`CACHE_NAME = 'gymtracker-alpha-v1'`)
 - `assets/` — Directory dedicata a icone, immagini e future tavole anatomiche
 
 ## Modello Dati (`localStorage`)
@@ -25,7 +27,14 @@
 - **Libreria:** `#new-ex-name`, `#new-ex-muscle`, `#new-ex-rest`, `#btn-add-exercise`, `#search-ex`, `#library-list`
 - **Timer:** `#rest-timer-bar`, `#timer-display`, `#btn-timer-minus`, `#btn-timer-plus`, `#btn-timer-stop`
 
-## Regole di Sviluppo Concordate
-1. Niente riscritture integrali dei file: procedere per modifiche chirurgiche spiegando sempre cosa faceva il codice precedente, cosa fa il nuovo e perché si sceglie quella soluzione.
-2. Ogni volta che si aggiunge un file in `assets/` o si modificano i file core, aggiungerlo all'array `ASSETS` in `sw.js` e incrementare la versione di `CACHE_NAME`.
-3. Scadenza progetto: **12 aprile 2027**.
+## Classi CSS Dinamiche e Funzioni Core (`style.css` / `app.js`)
+- *Da completare nella prossima sessione leggendo i file attuali prima di iniziare le modifiche UI/UX*
+
+## Regole di Sviluppo e Collaborazione AI
+1. **Modifiche chirurgiche (no riscritture integrali):** Non riscrivere mai interi file da zero. Individuare sempre la specifica funzione o blocco da sostituire e spiegare:
+   - cosa faceva il codice precedente;
+   - cosa fa il nuovo codice;
+   - perché si sceglie quella soluzione rispetto ad altre.
+2. **Gestione Cache Offline (`sw.js`):** Ogni nuovo asset inserito in `assets/` o modifica ai file core richiede l'aggiornamento dell'array `ASSETS` in `sw.js` e l'incremento della versione in `CACHE_NAME` (es. `v1` -> `v2`).
+3. **Workflow Terminale:** L'utente utilizza Windows PowerShell per comandi locali e `git push` su GitHub Pages.
+4. **Target Progetto:** Versione 1.0 completa (con mappa anatomica SVG e metriche tecniche) entro il **12 aprile 2027**.
