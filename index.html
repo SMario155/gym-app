@@ -90,6 +90,14 @@
       </div>
 
       <div class="drawer-section">
+        <span class="drawer-label">NOVITÀ & VERSIONE</span>
+        <button id="btn-open-patchnotes" class="menu-item-btn">
+          <span>Novità dell'Aggiornamento</span>
+          <small id="settings-version-label">Leggi le Patch Notes</small>
+        </button>
+      </div>
+
+      <div class="drawer-section">
         <span class="drawer-label">SCHEDE PREDEFINITE</span>
         <button id="btn-load-sample" class="menu-item-btn">
           <span>Carica Scheda Off-Season</span>
@@ -118,6 +126,21 @@
         </button>
       </div>
     </aside>
+  </div>
+
+  <!-- MODALE PATCH NOTES -->
+  <div id="patchnotes-backdrop" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="patchnotes-title">
+      <div class="modal-header">
+        <div>
+          <span class="badge" id="patchnotes-version-badge">v0.2.0</span>
+          <h2 id="patchnotes-title">Novità dell'aggiornamento</h2>
+        </div>
+        <button id="btn-close-patchnotes-x" class="icon-btn" aria-label="Chiudi">✕</button>
+      </div>
+      <div id="patchnotes-body" class="modal-body"></div>
+      <button id="btn-close-patchnotes" class="btn-primary full-width" style="margin-top:14px;">Ho capito</button>
+    </div>
   </div>
 
   <!-- TIMER FISSO IN BASSO -->

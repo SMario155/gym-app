@@ -196,6 +196,163 @@ main {
   flex-shrink: 0;
 }
 
+/* --- MODIFICA ESERCIZIO IN LIBRERIA --- */
+.ex-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.btn-edit-ex {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+}
+
+.btn-edit-ex:hover {
+  color: var(--primary);
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.ex-edit-box {
+  background: var(--bg);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ex-edit-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--primary);
+}
+
+/* --- DRAG & DROP TOUCH-FRIENDLY --- */
+.drag-handle {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  color: var(--text-muted);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+  color: var(--primary);
+  border-color: rgba(16, 185, 129, 0.45);
+  background: var(--primary-glow);
+}
+
+.draggable-item {
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.draggable-item.is-dragging {
+  opacity: 0.92;
+  border-color: var(--primary) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), 0 0 0 2px var(--primary-glow) !important;
+  background: var(--surface-elevated);
+  position: relative;
+  z-index: 15;
+}
+
+.draggable-item.drag-over-above {
+  box-shadow: inset 0 3px 0 var(--primary) !important;
+}
+
+.draggable-item.drag-over-below {
+  box-shadow: inset 0 -3px 0 var(--primary) !important;
+}
+
+/* --- AUTOCOMPLETE BUILDER SCHEDE --- */
+.autocomplete-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.autocomplete-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--surface-elevated);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 12px;
+  box-shadow: var(--shadow-float);
+  z-index: 35;
+}
+
+.autocomplete-option {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border-radius: 0;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.autocomplete-option:last-child {
+  border-bottom: none;
+}
+
+.autocomplete-option:hover,
+.autocomplete-option:focus {
+  background: var(--surface-light);
+}
+
+.autocomplete-option small {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-glow);
+  padding: 2px 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.autocomplete-empty {
+  padding: 11px 12px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
 /* --- INPUT, SELECT E PULSANTI --- */
 input,
 select {
@@ -378,10 +535,111 @@ button:active:not(:disabled) {
   color: #f87171;
 }
 
+/* --- MODALE PATCH NOTES --- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 7, 15, 0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card {
+  width: min(460px, 100%);
+  max-height: 82vh;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  border-radius: 18px;
+  padding: 20px;
+  box-shadow: var(--shadow-float), inset 0 1px 0 var(--border-highlight);
+  animation: fadeIn 0.2s ease-out;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-header h2 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin-top: 6px;
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.patch-release-block {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.patch-release-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.patch-release-title small {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.patch-list {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.patch-list li strong {
+  color: var(--text);
+}
+
+.patch-upcoming-box {
+  background: rgba(16, 185, 129, 0.06);
+  border: 1px dashed rgba(16, 185, 129, 0.35);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.patch-upcoming-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--primary);
+  margin-bottom: 6px;
+}
+
 /* --- TABELLA SERIE (GYM-READY) --- */
 .set-row {
   display: grid;
-  grid-template-columns: 30px 1fr 1fr 44px;
+  grid-template-columns: 42px 1fr 1fr 44px;
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
@@ -396,6 +654,10 @@ button:active:not(:disabled) {
   text-align: center;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
 }
 
 .set-row input {
@@ -542,19 +804,21 @@ button:active:not(:disabled) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 12px 0;
+  gap: 10px;
+  padding: 10px 6px;
+  border-radius: 10px;
   border-bottom: 1px solid var(--border);
 }
 
 .ex-item:first-child {
-  padding-top: 2px;
+  padding-top: 6px;
 }
 
 .ex-item:last-child {
   border-bottom: none;
-  padding-bottom: 2px;
+  padding-bottom: 6px;
 }
+
 /* --- UTILITY NASCONDI --- */
 .hidden {
   display: none !important;
@@ -689,13 +953,20 @@ button:active:not(:disabled) {
   color: #fbbf24;
 }
 
-.btn-remove-warmup {
+.btn-remove-set {
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.7rem;
-  padding: 2px 4px;
-  margin-left: 2px;
+  font-size: 0.72rem;
+  padding: 3px 4px;
+  border-radius: 6px;
+  line-height: 1;
 }
+
+.btn-remove-set:hover {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
 /* --- RIQUADRO NOTA VOLTA PRECEDENTE --- */
 .last-note-box {
   background: rgba(148, 163, 184, 0.08);

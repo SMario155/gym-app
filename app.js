@@ -1,4 +1,35 @@
 const STORAGE_KEY = 'gymtracker_alpha_v1';
+const APP_VERSION = '0.3.0-alpha';
+const LAST_SEEN_VERSION_KEY = 'gymtracker_last_seen_version';
+
+const UPCOMING_FEATURES = [
+  '<strong>Grafici di progressione dei carichi:</strong> presto arriverà una sezione dedicata per visualizzare l\'andamento dei pesi e dei volumi nel tempo.'
+];
+
+const PATCH_NOTES = [
+  {
+    version: '0.3.0-alpha',
+    date: 'Dicembre 2026',
+    title: 'Novità di questa versione',
+    items: [
+      '<strong>Modifica esercizi in libreria:</strong> aggiunta l\'icona <code>✎</code> accanto a ogni esercizio (predefinito o personalizzato) nella tab <em>Esercizi</em> per modificare nome, muscolo principale e recupero di default.',
+      '<strong>Completamento automatico in Schede:</strong> il menu a tendina è stato sostituito da un campo di ricerca istantaneo per nome o muscolo che filtra solo gli esercizi non ancora inseriti nella seduta.',
+      '<strong>Riordino esercizi (Drag & Drop touch-friendly):</strong> trascina la maniglia <code>⠿</code> per cambiare l\'ordine degli esercizi sia nell\'editor <em>Schede</em> sia durante l\'<em>Allenamento Attivo</em>.',
+      '<strong>Rimozione serie in Allenamento Attivo:</strong> ora puoi eliminare al volo qualsiasi serie non completata (anche allenante, oltre al riscaldamento <code>W</code>) tramite il pulsante <code>✕</code> accanto al numero di serie.',
+      '<strong>Protezione serie minima:</strong> l\'ultima serie allenante rimasta non è eliminabile per evitare esercizi vuoti.'
+    ]
+  },
+  {
+    version: '0.2.0-alpha',
+    date: 'Dicembre 2026',
+    title: 'Aggiornamenti precedenti',
+    items: [
+      '<strong>Patch Notes integrate:</strong> questa finestra appare automaticamente una sola volta dopo ogni nuovo aggiornamento e resta consultabile dalle <em>Impostazioni</em>.',
+      '<strong>Modalità Allenamento Attivo:</strong> interfaccia pulita con comparsa progressiva delle serie, badge serie rimaste e timer di recupero automatico.',
+      '<strong>Riscaldamento & Note storiche:</strong> aggiunta rapida di serie di avvicinamento (<code>W</code>) e separazione tra note precedenti e note della seduta odierna.'
+    ]
+  }
+];
 
 const DEFAULT_EXERCISES = [
   { id: 'ex_1', name: 'Panca Inclinata 30° (Multipower)', primaryMuscle: 'Petto', secondaryMuscles: ['Spalle', 'Braccia'], defaultRest: 180 },
@@ -22,6 +53,8 @@ const DEFAULT_EXERCISES = [
   { id: 'ex_19', name: 'Skip Monopodalico Laterale', primaryMuscle: 'Pliometria', secondaryMuscles: ['Gambe'], defaultRest: 90 }
 ];
 
+const MUSCLE_CATEGORIES = ['Generale', 'Petto', 'Dorso', 'Spalle', 'Braccia', 'Gambe', 'Pliometria'];
+
 function getInitialState() {
   return {
     schemaVersion: 1,
@@ -33,6 +66,7 @@ function getInitialState() {
 }
 
 let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || getInitialState();
+let editingExerciseId = null;
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -45,6 +79,131 @@ function switchTab(viewName) {
   renderAll();
 }
 
+// --- DRAG & DROP TOUCH-FRIENDLY (POINTER EVENTS) ---
+function setupTouchDragAndDrop(containerEl, itemSelector, onReorder) {
+  if (!containerEl) return;
+
+  containerEl.querySelectorAll('.drag-handle').forEach(handle => {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const sourceItem = handle.closest(itemSelector);
+      if (!sourceItem) return;
+
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+
+      const items = Array.from(containerEl.querySelectorAll(itemSelector));
+      const fromIdx = items.indexOf(sourceItem);
+      if (fromIdx === -1) return;
+
+      let targetIdx = fromIdx;
+      sourceItem.classList.add('is-dragging');
+
+      const clearIndicators = () => {
+        items.forEach(el => el.classList.remove('drag-over-above', 'drag-over-below'));
+      };
+
+      const onPointerMove = (moveEv) => {
+        clearIndicators();
+        targetIdx = fromIdx;
+
+        for (let i = 0; i < items.length; i++) {
+          if (i === fromIdx) continue;
+          const rect = items[i].getBoundingClientRect();
+          const midY = rect.top + rect.height / 2;
+          if (moveEv.clientY >= rect.top && moveEv.clientY <= rect.bottom) {
+            targetIdx = i;
+            if (moveEv.clientY < midY) {
+              items[i].classList.add('drag-over-above');
+            } else {
+              items[i].classList.add('drag-over-below');
+            }
+            break;
+          }
+        }
+      };
+
+      const onPointerUp = () => {
+        sourceItem.classList.remove('is-dragging');
+        clearIndicators();
+        handle.removeEventListener('pointermove', onPointerMove);
+        handle.removeEventListener('pointerup', onPointerUp);
+        handle.removeEventListener('pointercancel', onPointerUp);
+
+        if (targetIdx !== fromIdx) {
+          onReorder(fromIdx, targetIdx);
+        }
+      };
+
+      handle.addEventListener('pointermove', onPointerMove);
+      handle.addEventListener('pointerup', onPointerUp);
+      handle.addEventListener('pointercancel', onPointerUp);
+    });
+  });
+}
+
+function moveArrayItem(arr, fromIdx, toIdx) {
+  const [moved] = arr.splice(fromIdx, 1);
+  arr.splice(toIdx, 0, moved);
+}
+
+// --- MODALE PATCH NOTES ---
+const patchNotesBackdrop = document.getElementById('patchnotes-backdrop');
+
+function renderPatchNotes() {
+  const latest = PATCH_NOTES[0];
+  document.getElementById('patchnotes-version-badge').textContent = `v${latest.version}`;
+  document.getElementById('patchnotes-title').textContent = latest.title;
+  document.getElementById('settings-version-label').textContent = `Versione attuale: v${APP_VERSION}`;
+
+  const upcomingHtml = UPCOMING_FEATURES.length > 0 ? `
+    <div class="patch-upcoming-box">
+      <div class="patch-upcoming-title">NOVITÀ IN ARRIVO</div>
+      <ul class="patch-list">
+        ${UPCOMING_FEATURES.map(item => `<li>${item}</li>`).join('')}
+      </ul>
+    </div>
+  ` : '';
+
+  const releasesHtml = PATCH_NOTES.map(rel => `
+    <div class="patch-release-block">
+      <div class="patch-release-title">
+        <span>v${rel.version}</span>
+        <small>${rel.date}</small>
+      </div>
+      <ul class="patch-list">
+        ${rel.items.map(item => `<li>${item}</li>`).join('')}
+      </ul>
+    </div>
+  `).join('');
+
+  document.getElementById('patchnotes-body').innerHTML = upcomingHtml + releasesHtml;
+}
+
+function openPatchNotes() {
+  renderPatchNotes();
+  patchNotesBackdrop.classList.remove('hidden');
+}
+
+function closePatchNotes() {
+  patchNotesBackdrop.classList.add('hidden');
+  localStorage.setItem(LAST_SEEN_VERSION_KEY, APP_VERSION);
+}
+
+function checkVersionUpdate() {
+  renderPatchNotes();
+  const lastSeen = localStorage.getItem(LAST_SEEN_VERSION_KEY);
+  if (lastSeen !== APP_VERSION) {
+    openPatchNotes();
+  }
+}
+
+document.getElementById('btn-close-patchnotes').addEventListener('click', closePatchNotes);
+document.getElementById('btn-close-patchnotes-x').addEventListener('click', closePatchNotes);
+patchNotesBackdrop.addEventListener('click', (e) => {
+  if (e.target === patchNotesBackdrop) closePatchNotes();
+});
+
 // --- APERTURA / CHIUSURA DRAWER IMPOSTAZIONI ---
 const settingsBackdrop = document.getElementById('settings-backdrop');
 const openSettings = () => settingsBackdrop.classList.remove('hidden');
@@ -54,6 +213,11 @@ document.getElementById('btn-open-settings').addEventListener('click', openSetti
 document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
 settingsBackdrop.addEventListener('click', (e) => {
   if (e.target === settingsBackdrop) closeSettings();
+});
+
+document.getElementById('btn-open-patchnotes').addEventListener('click', () => {
+  closeSettings();
+  openPatchNotes();
 });
 
 // --- NAVIGAZIONE TABS ---
@@ -233,7 +397,8 @@ function renderWorkout() {
   container.innerHTML = activeSession.items.map((item, itemIdx) => {
     const ex = state.exercises.find(e => e.id === item.exerciseId) || { name: 'Esercizio rimosso', primaryMuscle: '-', defaultRest: 0 };
 
-    // Calcolo serie allenanti rimanenti (escludendo il riscaldamento)
+    // Calcolo serie allenanti totali e rimanenti (escludendo il riscaldamento)
+    const totalWorkingSets = item.sets.filter(s => !s.isWarmup).length;
     const remainingWorkingSets = item.sets.filter(s => !s.isWarmup && !s.done).length;
     const isExerciseDone = remainingWorkingSets === 0;
 
@@ -252,11 +417,12 @@ function renderWorkout() {
 
       const rowLabel = set.isWarmup ? 'W' : workingCounter;
       const restTime = set.isWarmup ? 60 : ex.defaultRest;
+      const canRemove = !set.done && (set.isWarmup || totalWorkingSets > 1);
 
       return `
         <div class="set-row ${set.done ? 'done' : ''} ${set.isWarmup ? 'warmup' : ''}">
           <span class="set-num" title="${set.isWarmup ? 'Riscaldamento / Avvicinamento' : 'Serie allenante'}">
-            ${rowLabel}${set.isWarmup && !set.done ? `<button class="btn-remove-warmup" onclick="removeSet(${itemIdx}, ${setIdx})" title="Rimuovi">✕</button>` : ''}
+            ${rowLabel}${canRemove ? `<button class="btn-remove-set" onclick="removeSet(${itemIdx}, ${setIdx})" title="Rimuovi serie">✕</button>` : ''}
           </span>
           <input type="text" placeholder="Kg" value="${set.weight}" onchange="updateSet(${itemIdx}, ${setIdx}, 'weight', this.value)">
           <input type="text" placeholder="Reps" value="${set.reps}" onchange="updateSet(${itemIdx}, ${setIdx}, 'reps', this.value)">
@@ -270,11 +436,14 @@ function renderWorkout() {
       : `${remainingWorkingSets} ${remainingWorkingSets === 1 ? 'serie rimasta' : 'serie rimaste'}`;
 
     return `
-      <div class="card">
+      <div class="card draggable-item">
         <div class="card-header">
-          <div>
-            <h2>${ex.name}</h2>
-            <span class="muscle-tag" style="display:inline-block; margin-top:6px;">${ex.primaryMuscle}${ex.defaultRest > 0 ? ` · ${ex.defaultRest}s` : ''}</span>
+          <div style="display:flex; align-items:flex-start; gap:10px;">
+            <span class="drag-handle" title="Trascina per riordinare">⠿</span>
+            <div>
+              <h2>${ex.name}</h2>
+              <span class="muscle-tag" style="display:inline-block; margin-top:6px;">${ex.primaryMuscle}${ex.defaultRest > 0 ? ` · ${ex.defaultRest}s` : ''}</span>
+            </div>
           </div>
           <div class="ex-badges">
             <span class="sets-remaining-badge ${isExerciseDone ? 'completed' : ''}">${badgeText}</span>
@@ -304,6 +473,12 @@ function renderWorkout() {
       </div>
     `;
   }).join('');
+
+  setupTouchDragAndDrop(container, '.draggable-item', (fromIdx, toIdx) => {
+    moveArrayItem(activeSession.items, fromIdx, toIdx);
+    saveState();
+    renderWorkout();
+  });
 }
 
 window.startWorkoutSession = (sessionId) => {
@@ -370,7 +545,14 @@ window.addWarmupSet = (itemIdx) => {
 
 window.removeSet = (itemIdx, setIdx) => {
   const session = state.sessions.find(s => s.id === state.activeSessionId);
-  session.items[itemIdx].sets.splice(setIdx, 1);
+  const sets = session.items[itemIdx].sets;
+  const target = sets[setIdx];
+  if (!target || target.done) return;
+
+  const totalWorkingSets = sets.filter(s => !s.isWarmup).length;
+  if (!target.isWarmup && totalWorkingSets <= 1) return;
+
+  sets.splice(setIdx, 1);
   saveState();
   renderWorkout();
 };
@@ -421,16 +603,60 @@ document.getElementById('btn-create-session').addEventListener('click', () => {
   renderBuilder();
 });
 
+function getAvailableExercisesForSession(sIdx) {
+  const usedIds = new Set(state.sessions[sIdx].items.map(it => it.exerciseId));
+  return state.exercises.filter(e => !usedIds.has(e.id));
+}
+
+function updateAutocompleteDropdown(sIdx, showAll = false) {
+  const inputEl = document.getElementById(`ac-input-${sIdx}`);
+  const hiddenEl = document.getElementById(`ac-val-${sIdx}`);
+  const dropdownEl = document.getElementById(`ac-list-${sIdx}`);
+  if (!inputEl || !hiddenEl || !dropdownEl) return;
+
+  const available = getAvailableExercisesForSession(sIdx);
+  const rawQuery = inputEl.value.trim();
+  const q = rawQuery.toLowerCase();
+
+  // Se l'utente modifica il testo dopo aver selezionato una voce, azzeriamo l'ID selezionato finché non coincide o viene scelto
+  const exactMatch = available.find(e => e.name.toLowerCase() === q);
+  hiddenEl.value = exactMatch ? exactMatch.id : '';
+
+  const matches = available.filter(e =>
+    !q || showAll || e.name.toLowerCase().includes(q) || e.primaryMuscle.toLowerCase().includes(q)
+  );
+
+  if (matches.length === 0) {
+    dropdownEl.innerHTML = `<div class="autocomplete-empty">Nessun esercizio trovato</div>`;
+  } else {
+    dropdownEl.innerHTML = matches.map(e => `
+      <button type="button" class="autocomplete-option" onmousedown="selectAutocompleteExercise(${sIdx}, '${e.id}')">
+        <span>${e.name}</span>
+        <small>${e.primaryMuscle}</small>
+      </button>
+    `).join('');
+  }
+  dropdownEl.classList.remove('hidden');
+}
+
+window.selectAutocompleteExercise = (sIdx, exId) => {
+  const ex = state.exercises.find(e => e.id === exId);
+  const inputEl = document.getElementById(`ac-input-${sIdx}`);
+  const hiddenEl = document.getElementById(`ac-val-${sIdx}`);
+  const dropdownEl = document.getElementById(`ac-list-${sIdx}`);
+  if (!ex || !inputEl || !hiddenEl || !dropdownEl) return;
+
+  inputEl.value = ex.name;
+  hiddenEl.value = ex.id;
+  dropdownEl.classList.add('hidden');
+};
+
 function renderBuilder() {
   const list = document.getElementById('builder-sessions-list');
 
   list.innerHTML = state.sessions.map((sess, sIdx) => {
-    const usedIds = new Set(sess.items.map(it => it.exerciseId));
-    const availableExercises = state.exercises.filter(e => !usedIds.has(e.id));
-
-    const exOptions = availableExercises.length > 0
-      ? availableExercises.map(e => `<option value="${e.id}">[${e.primaryMuscle}] ${e.name}</option>`).join('')
-      : '<option value="">Tutti gli esercizi già inseriti</option>';
+    const availableExercises = getAvailableExercisesForSession(sIdx);
+    const hasAvailable = availableExercises.length > 0;
 
     return `
       <div class="card">
@@ -439,28 +665,92 @@ function renderBuilder() {
           <button class="btn-ghost" style="color:var(--danger);" onclick="deleteSession(${sIdx})">Elimina</button>
         </div>
         <div class="row" style="margin-bottom:10px;">
-          <select id="sel-ex-${sIdx}" ${availableExercises.length === 0 ? 'disabled' : ''}>${exOptions}</select>
-          <input type="number" id="sel-sets-${sIdx}" value="3" min="1" max="10" style="width:70px;" title="Serie" ${availableExercises.length === 0 ? 'disabled' : ''}>
-          <button class="btn-primary" onclick="addExToSession(${sIdx})" ${availableExercises.length === 0 ? 'disabled' : ''}>+</button>
+          <div class="autocomplete-wrap">
+            <input
+              type="text"
+              id="ac-input-${sIdx}"
+              autocomplete="off"
+              placeholder="${hasAvailable ? 'Cerca esercizio o muscolo...' : 'Tutti gli esercizi già inseriti'}"
+              ${!hasAvailable ? 'disabled' : ''}
+            >
+            <input type="hidden" id="ac-val-${sIdx}" value="">
+            <div id="ac-list-${sIdx}" class="autocomplete-dropdown hidden"></div>
+          </div>
+          <input type="number" id="sel-sets-${sIdx}" value="3" min="1" max="10" style="width:70px;" title="Serie" ${!hasAvailable ? 'disabled' : ''}>
+          <button class="btn-primary" onclick="addExToSession(${sIdx})" ${!hasAvailable ? 'disabled' : ''}>+</button>
         </div>
-        ${sess.items.map((it, iIdx) => {
-          const ex = state.exercises.find(e => e.id === it.exerciseId);
-          return `
-            <div class="ex-item">
-              <span>${ex ? ex.name : 'Esercizio'} <b>(${it.sets.length} serie)</b></span>
-              <button class="btn-ghost" onclick="removeExFromSession(${sIdx}, ${iIdx})">✕</button>
-            </div>
-          `;
-        }).join('')}
+        <div id="builder-items-${sIdx}">
+          ${sess.items.map((it, iIdx) => {
+            const ex = state.exercises.find(e => e.id === it.exerciseId);
+            return `
+              <div class="ex-item draggable-item">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                  <span class="drag-handle" title="Trascina per riordinare">⠿</span>
+                  <span style="overflow:hidden; text-overflow:ellipsis;">${ex ? ex.name : 'Esercizio'} <b>(${it.sets.length} serie)</b></span>
+                </div>
+                <button class="btn-ghost" onclick="removeExFromSession(${sIdx}, ${iIdx})">✕</button>
+              </div>
+            `;
+          }).join('')}
+        </div>
       </div>
     `;
   }).join('');
+
+  state.sessions.forEach((sess, sIdx) => {
+    const itemsContainer = document.getElementById(`builder-items-${sIdx}`);
+    setupTouchDragAndDrop(itemsContainer, '.draggable-item', (fromIdx, toIdx) => {
+      moveArrayItem(sess.items, fromIdx, toIdx);
+      saveState();
+      renderBuilder();
+    });
+
+    const inputEl = document.getElementById(`ac-input-${sIdx}`);
+    const dropdownEl = document.getElementById(`ac-list-${sIdx}`);
+    if (inputEl && dropdownEl) {
+      inputEl.addEventListener('focus', () => updateAutocompleteDropdown(sIdx, inputEl.value.trim() === ''));
+      inputEl.addEventListener('input', () => updateAutocompleteDropdown(sIdx, false));
+      inputEl.addEventListener('blur', () => {
+        setTimeout(() => dropdownEl.classList.add('hidden'), 150);
+      });
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addExToSession(sIdx);
+        } else if (e.key === 'Escape') {
+          dropdownEl.classList.add('hidden');
+        }
+      });
+    }
+  });
 }
 
 window.addExToSession = (sIdx) => {
-  const selectEl = document.getElementById(`sel-ex-${sIdx}`);
-  const exId = selectEl.value;
-  if (!exId) return;
+  const inputEl = document.getElementById(`ac-input-${sIdx}`);
+  const hiddenEl = document.getElementById(`ac-val-${sIdx}`);
+  if (!inputEl || !hiddenEl) return;
+
+  let exId = hiddenEl.value;
+
+  // Se l'utente ha digitato e c'è un solo risultato filtrato, lo selezioniamo automaticamente
+  if (!exId) {
+    const q = inputEl.value.trim().toLowerCase();
+    if (!q) {
+      inputEl.focus();
+      return;
+    }
+    const available = getAvailableExercisesForSession(sIdx);
+    const matches = available.filter(e =>
+      e.name.toLowerCase().includes(q) || e.primaryMuscle.toLowerCase().includes(q)
+    );
+    if (matches.length === 1) {
+      exId = matches[0].id;
+    } else {
+      updateAutocompleteDropdown(sIdx, false);
+      inputEl.focus();
+      return;
+    }
+  }
 
   const alreadyExists = state.sessions[sIdx].items.some(it => it.exerciseId === exId);
   if (alreadyExists) return;
@@ -522,22 +812,112 @@ document.getElementById('btn-add-exercise').addEventListener('click', () => {
 
 document.getElementById('search-ex').addEventListener('input', renderLibrary);
 
+window.startEditExercise = (exId) => {
+  editingExerciseId = exId;
+  renderLibrary();
+};
+
+window.cancelEditExercise = () => {
+  editingExerciseId = null;
+  renderLibrary();
+};
+
+window.saveEditExercise = (exId) => {
+  const ex = state.exercises.find(item => item.id === exId);
+  if (!ex) return;
+
+  const nameInput = document.getElementById(`edit-ex-name-${exId}`);
+  const muscleInput = document.getElementById(`edit-ex-muscle-${exId}`);
+  const restInput = document.getElementById(`edit-ex-rest-${exId}`);
+
+  const newName = nameInput.value.trim();
+  if (!newName) {
+    alert('Il nome dell\'esercizio non può essere vuoto.');
+    nameInput.focus();
+    return;
+  }
+
+  const isDuplicate = state.exercises.some(
+    other => other.id !== exId && other.name.trim().toLowerCase() === newName.toLowerCase()
+  );
+  if (isDuplicate) {
+    alert(`Esiste già un altro esercizio chiamato "${newName}"!`);
+    nameInput.focus();
+    return;
+  }
+
+  const restRaw = restInput.value;
+  const parsedRest = restRaw !== '' ? Math.max(0, parseInt(restRaw) || 0) : 0;
+
+  ex.name = newName;
+  ex.primaryMuscle = muscleInput.value || 'Generale';
+  ex.defaultRest = parsedRest;
+
+  editingExerciseId = null;
+  saveState();
+  renderAll();
+};
+
+function escapeHtmlAttr(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function renderLibrary() {
   const q = document.getElementById('search-ex').value.toLowerCase();
   const filtered = state.exercises.filter(e =>
     e.name.toLowerCase().includes(q) || e.primaryMuscle.toLowerCase().includes(q)
   );
-  document.getElementById('library-list').innerHTML = `<div class="card">` + filtered.map(e => `
-    <div class="ex-item">
-      <div>
-        <div style="font-weight:600;font-size:0.9rem;">${e.name}</div>
-        <div style="font-size:0.75rem;color:var(--text-muted);">
-          ${e.defaultRest > 0 ? `Recupero default: ${e.defaultRest}s` : 'Nessun timer automatico'}
+
+  if (filtered.length === 0) {
+    document.getElementById('library-list').innerHTML = `
+      <div class="card">
+        <p style="color:var(--text-muted);font-size:0.88rem;text-align:center;">Nessun esercizio trovato.</p>
+      </div>
+    `;
+    return;
+  }
+
+  document.getElementById('library-list').innerHTML = `<div class="card">` + filtered.map(e => {
+    if (editingExerciseId === e.id) {
+      const optionsHtml = MUSCLE_CATEGORIES.map(cat =>
+        `<option value="${cat}" ${e.primaryMuscle === cat ? 'selected' : ''}>${cat === 'Generale' ? 'Generale / Altro' : cat}</option>`
+      ).join('');
+
+      return `
+        <div class="ex-edit-box">
+          <span class="ex-edit-label">MODIFICA ESERCIZIO</span>
+          <input type="text" id="edit-ex-name-${e.id}" value="${escapeHtmlAttr(e.name)}" placeholder="Nome esercizio">
+          <div class="row">
+            <select id="edit-ex-muscle-${e.id}">${optionsHtml}</select>
+            <input type="number" id="edit-ex-rest-${e.id}" min="0" step="15" value="${e.defaultRest}" placeholder="Recupero (sec)">
+          </div>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="btn-ghost" onclick="cancelEditExercise()">Annulla</button>
+            <button type="button" class="btn-primary" style="padding:7px 14px;font-size:0.8rem;" onclick="saveEditExercise('${e.id}')">Salva</button>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="ex-item">
+        <div style="min-width:0;">
+          <div style="font-weight:600;font-size:0.9rem;">${e.name}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted);">
+            ${e.defaultRest > 0 ? `Recupero default: ${e.defaultRest}s` : 'Nessun timer automatico'}
+          </div>
+        </div>
+        <div class="ex-item-actions">
+          <span class="muscle-tag">${e.primaryMuscle}</span>
+          <button type="button" class="btn-edit-ex" onclick="startEditExercise('${e.id}')" title="Modifica esercizio" aria-label="Modifica ${escapeHtmlAttr(e.name)}">✎</button>
         </div>
       </div>
-      <span class="muscle-tag">${e.primaryMuscle}</span>
-    </div>
-  `).join('') + `</div>`;
+    `;
+  }).join('') + `</div>`;
 }
 
 // --- TIMER RECUPERO ---
@@ -578,6 +958,8 @@ function renderAll() {
 }
 
 renderAll();
+checkVersionUpdate();
+
 // --- REGISTRAZIONE SERVICE WORKER (OFFLINE / WEBAPK) ---
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
